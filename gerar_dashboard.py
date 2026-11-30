@@ -6,7 +6,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import os
 import math
-import html
+import html as html_lib
 from datetime import date, datetime, timedelta
 
 # ==================================================
@@ -225,7 +225,7 @@ img {{ max-width:100%; height:auto; }}
 # ==================================================
 for _, row in portfolio.iterrows():
     ticker = row["ticker"]
-    ticker_html = html.escape(ticker)
+    ticker_html = html_lib.escape(ticker)
 
     try:
         # Mantém o histórico gráfico original desde 2018; a simulação usa somente o último ano.
@@ -331,9 +331,9 @@ for _, row in portfolio.iterrows():
         <div class="card">
           <h2>{ticker_html}</h2>
           <p>Valor mais recente: <strong>{formatar_brl(preco_atual)}</strong></p>
-          <p class="{classe}">Sinal atual: {html.escape(status)}</p>
+          <p class="{classe}">Sinal atual: {html_lib.escape(status)}</p>
           <p>Último alerta: <strong>{alerta_tipo}</strong> em {alerta_data} — preço no disparo: <strong>{alerta_preco_txt}</strong></p>
-          <img src="{pasta_plots}/{html.escape(nome_plot)}" alt="Gráfico de {ticker_html}">
+          <img src="{pasta_plots}/{html_lib.escape(nome_plot)}" alt="Gráfico de {ticker_html}">
         </div>
         """
 
@@ -382,12 +382,12 @@ tabela_resumo = """
 for r in resumo:
     tabela_resumo += f"""
     <tr>
-      <td>{html.escape(r['ticker'])}</td>
+      <td>{html_lib.escape(r['ticker'])}</td>
       <td>{formatar_brl(r['preco'])}</td>
-      <td class="{r['classe']}">{html.escape(r['status'])}</td>
-      <td>{html.escape(r['tendencia'])}</td>
-      <td>{html.escape(r['ultimo_alerta'])}</td>
-      <td>{html.escape(r['data_alerta'])}</td>
+      <td class="{r['classe']}">{html_lib.escape(r['status'])}</td>
+      <td>{html_lib.escape(r['tendencia'])}</td>
+      <td>{html_lib.escape(r['ultimo_alerta'])}</td>
+      <td>{html_lib.escape(r['data_alerta'])}</td>
       <td>{formatar_brl(r['preco_alerta'])}</td>
     </tr>
     """
@@ -439,7 +439,7 @@ for r in resultados_simulacao:
     classe = "positive" if r["lucro"] >= 0 else "negative"
     html += f"""
     <tr>
-      <td>{html.escape(r['ticker'])}</td>
+      <td>{html_lib.escape(r['ticker'])}</td>
       <td>{formatar_brl(r['capital'])}</td>
       <td>{formatar_brl(r['final'])}</td>
       <td class="{classe}">{formatar_brl(r['lucro'])}</td>
@@ -449,7 +449,7 @@ for r in resultados_simulacao:
       <td>{r['compras']}</td>
       <td>{r['vendas']}</td>
       <td>{formatar_pct(r['drawdown'])}</td>
-      <td>{html.escape(r['situacao'])}</td>
+      <td>{html_lib.escape(r['situacao'])}</td>
     </tr>
     """
 
