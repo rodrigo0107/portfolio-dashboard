@@ -370,12 +370,12 @@ tabela_resumo = """
 <table>
 <tr>
   <th>Ticker</th>
-  <th>Valor mais recente do ativo</th>
   <th>Sinal atual</th>
   <th>Tendência</th>
   <th>Último alerta</th>
   <th>Data do alerta</th>
   <th>Valor no disparo do alerta</th>
+  <th>Valor mais recente do ativo</th>
 </tr>
 """
 
@@ -383,12 +383,12 @@ for r in resumo:
     tabela_resumo += f"""
     <tr>
       <td>{html_lib.escape(r['ticker'])}</td>
-      <td>{formatar_brl(r['preco'])}</td>
       <td class="{r['classe']}">{html_lib.escape(r['status'])}</td>
       <td>{html_lib.escape(r['tendencia'])}</td>
       <td>{html_lib.escape(r['ultimo_alerta'])}</td>
       <td>{html_lib.escape(r['data_alerta'])}</td>
       <td>{formatar_brl(r['preco_alerta'])}</td>
+      <td>{formatar_brl(r['preco'])}</td>
     </tr>
     """
 
