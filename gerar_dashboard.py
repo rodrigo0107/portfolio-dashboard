@@ -442,12 +442,8 @@ html += f"""
   <th>Ativo</th>
   <th>MM20/MM50 — final</th>
   <th>MM20/MM50 — retorno</th>
-  <th>MM20/MM50 — compras/vendas</th>
-  <th>MM20/MM50 — drawdown</th>
   <th>MM20/MM50 + MM200 — final</th>
   <th>MM20/MM50 + MM200 — retorno</th>
-  <th>MM20/MM50 + MM200 — compras/vendas</th>
-  <th>MM20/MM50 + MM200 — drawdown</th>
   <th>Buy & Hold — final</th>
   <th>Buy & Hold — retorno</th>
 </tr>
@@ -461,12 +457,8 @@ for base, filtro in zip(resultados_simulacao, resultados_mm200):
       <td>{html_lib.escape(base['ticker'])}</td>
       <td>{formatar_brl(base['final'])}</td>
       <td class="{classe_base}">{formatar_pct(base['retorno'])}</td>
-      <td>{base['compras']} / {base['vendas']}</td>
-      <td>{formatar_pct(base['drawdown'])}</td>
       <td>{formatar_brl(filtro['final'])}</td>
       <td class="{classe_filtro}">{formatar_pct(filtro['retorno'])}</td>
-      <td>{filtro['compras']} / {filtro['vendas']}</td>
-      <td>{formatar_pct(filtro['drawdown'])}</td>
       <td>{formatar_brl(base['buyhold_final'])}</td>
       <td>{formatar_pct(base['buyhold_retorno'])}</td>
     </tr>
