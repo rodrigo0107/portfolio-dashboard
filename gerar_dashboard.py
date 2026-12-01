@@ -71,8 +71,8 @@ def calcular_drawdown(curva):
     return float(drawdowns.min())
 
 
-def simular_ativo(df, ticker):
-    """Simula cruzamentos MM20/MM50 com execução na abertura seguinte."""
+def simular_ativo(df, ticker, usar_filtro_mm200=False):
+    """Simula MM20/MM50; opcionalmente exige fechamento acima da MM200 para comprar."""
     capital_inicial = capital_por_ativo
     if df.empty or not {"Open", "Close"}.issubset(df.columns):
         return {
@@ -127,6 +127,9 @@ def simular_ativo(df, ticker):
             mm50_sinal = float(dia_sinal["MM50"])
             compra = mm20_anterior <= mm50_anterior and mm20_sinal > mm50_sinal
             venda = mm20_anterior >= mm50_anterior and mm20_sinal < mm50_sinal
+            if usar_filtro_mm200:
+                mm200_sinal = float(dia_sinal["MM200"])
+                compra = compra and float(dia_sinal["Close"]) > mm200_sinal
 
             if compra and quantidade == 0:
                 preco_compra = preco_abertura * (1 + custo_operacao)
@@ -189,6 +192,7 @@ portfolio = portfolio.dropna(subset=["ticker"]).drop_duplicates(subset=["ticker"
 
 resumo = []
 resultados_simulacao = []
+resultados_mm200 = []
 html = f"""
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -248,6 +252,9 @@ for _, row in portfolio.iterrows():
 
         df["MM20"] = df["Close"].rolling(short_window).mean()
         df["MM50"] = df["Close"].rolling(long_window).mean()
+        df["MM200"] = df["Close"].rolling(200).mean()
+        # MM20/MM50 continuam disponíveis desde o início do histórico; MM200 é
+        # usada apenas na segunda estratégia, depois de haver 200 pregões válidos.
         df.dropna(subset=["MM20", "MM50"], inplace=True)
 
         if len(df) < 2:
@@ -310,8 +317,10 @@ for _, row in portfolio.iterrows():
         })
 
         # Simulação individual: R$ 1.000 por ativo, últimos 12 meses.
-        resultado = simular_ativo(df, ticker)
+        resultado = simular_ativo(df, ticker, usar_filtro_mm200=False)
         resultados_simulacao.append(resultado)
+        resultado_filtro = simular_ativo(df.dropna(subset=["MM200"]), ticker, usar_filtro_mm200=True)
+        resultados_mm200.append(resultado_filtro)
 
         # Gráfico (mantém os marcadores de compra e venda do dashboard original).
         plt.figure(figsize=(12, 5))
@@ -344,13 +353,15 @@ for _, row in portfolio.iterrows():
             "classe": "ok", "tendencia": "—", "ultimo_alerta": "—",
             "data_alerta": "—", "preco_alerta": None,
         })
-        resultados_simulacao.append({
+        resultado_sem_dados = {
             "ticker": ticker, "capital": capital_por_ativo, "final": capital_por_ativo,
             "lucro": 0.0, "retorno": 0.0, "buyhold_final": capital_por_ativo,
             "buyhold_lucro": 0.0, "buyhold_retorno": 0.0,
             "compras": 0, "vendas": 0, "drawdown": 0.0,
             "situacao": "Sem dados"
-        })
+        }
+        resultados_simulacao.append(resultado_sem_dados.copy())
+        resultados_mm200.append(resultado_sem_dados.copy())
         html += f"""
         <div class="card">
           <h2>{ticker_html}</h2>
@@ -396,67 +407,75 @@ tabela_resumo += "</table></div>"
 html = html.replace("</h1>", "</h1>" + tabela_resumo, 1)
 
 # ==================================================
-# RESULTADO CONSOLIDADO DA SIMULAÇÃO
+# COMPARAÇÃO DAS ESTRATÉGIAS
 # ==================================================
-capital_total = sum(r["capital"] for r in resultados_simulacao)
-patrimonio_total = sum(r["final"] for r in resultados_simulacao)
-lucro_total = patrimonio_total - capital_total
-retorno_total = (lucro_total / capital_total * 100.0) if capital_total else 0.0
-buyhold_total = sum(r["buyhold_final"] for r in resultados_simulacao)
-lucro_buyhold_total = buyhold_total - capital_total
-retorno_buyhold_total = (lucro_buyhold_total / capital_total * 100.0) if capital_total else 0.0
+def consolidar_resultados(resultados):
+    capital = sum(r["capital"] for r in resultados)
+    patrimonio = sum(r["final"] for r in resultados)
+    lucro = patrimonio - capital
+    retorno = (lucro / capital * 100.0) if capital else 0.0
+    drawdown_medio = (sum(r["drawdown"] for r in resultados) / len(resultados)) if resultados else 0.0
+    return {"capital": capital, "patrimonio": patrimonio, "lucro": lucro,
+            "retorno": retorno, "drawdown_medio": drawdown_medio}
 
-classe_lucro = "positive" if lucro_total >= 0 else "negative"
-classe_bh = "positive" if lucro_buyhold_total >= 0 else "negative"
+resumo_mm50 = consolidar_resultados(resultados_simulacao)
+resumo_mm200 = consolidar_resultados(resultados_mm200)
+resumo_bh = {
+    "capital": sum(r["capital"] for r in resultados_simulacao),
+    "patrimonio": sum(r["buyhold_final"] for r in resultados_simulacao),
+}
+resumo_bh["lucro"] = resumo_bh["patrimonio"] - resumo_bh["capital"]
+resumo_bh["retorno"] = (resumo_bh["lucro"] / resumo_bh["capital"] * 100.0) if resumo_bh["capital"] else 0.0
 
 html += f"""
 <div class="card">
-<h2>📈 Simulação da estratégia — últimos 12 meses</h2>
-<p class="note">Capital inicial de {formatar_brl(capital_por_ativo)} por ativo, total de {formatar_brl(capital_total)} para {len(resultados_simulacao)} ativos. Sinais MM20/MM50 executados na abertura do pregão seguinte. Unidades inteiras; saldo em caixa sem rendimento; custos configurados em {formatar_pct(custo_operacao * 100)} por operação.</p>
+<h2>📈 Comparação de estratégias — últimos 12 meses</h2>
+<p class="note">Cada estratégia começa com R$ 1.000,00 independentes por ativo. Compras e vendas são executadas na abertura do pregão seguinte ao sinal. São negociadas unidades inteiras; saldo em caixa não rende. Custos: {formatar_pct(custo_operacao * 100)} por operação.</p>
 <div class="kpis">
-  <div class="kpi">Capital inicial<strong>{formatar_brl(capital_total)}</strong></div>
-  <div class="kpi">Patrimônio final — estratégia<strong>{formatar_brl(patrimonio_total)}</strong></div>
-  <div class="kpi">Lucro/prejuízo — estratégia<strong class="{classe_lucro}">{formatar_brl(lucro_total)} ({formatar_pct(retorno_total)})</strong></div>
-  <div class="kpi">Lucro/prejuízo — Buy & Hold<strong class="{classe_bh}">{formatar_brl(lucro_buyhold_total)} ({formatar_pct(retorno_buyhold_total)})</strong></div>
+  <div class="kpi">Capital inicial<strong>{formatar_brl(resumo_mm50['capital'])}</strong></div>
+  <div class="kpi">MM20/MM50<strong class="{'positive' if resumo_mm50['lucro'] >= 0 else 'negative'}">{formatar_brl(resumo_mm50['lucro'])} ({formatar_pct(resumo_mm50['retorno'])})</strong></div>
+  <div class="kpi">MM20/MM50 + filtro MM200<strong class="{'positive' if resumo_mm200['lucro'] >= 0 else 'negative'}">{formatar_brl(resumo_mm200['lucro'])} ({formatar_pct(resumo_mm200['retorno'])})</strong></div>
+  <div class="kpi">Buy & Hold<strong class="{'positive' if resumo_bh['lucro'] >= 0 else 'negative'}">{formatar_brl(resumo_bh['lucro'])} ({formatar_pct(resumo_bh['retorno'])})</strong></div>
 </div>
 <table>
 <tr>
   <th>Ativo</th>
-  <th>Capital inicial</th>
-  <th>Patrimônio final</th>
-  <th>Lucro/prejuízo</th>
-  <th>Retorno</th>
+  <th>MM20/MM50 — final</th>
+  <th>MM20/MM50 — retorno</th>
+  <th>MM20/MM50 — compras/vendas</th>
+  <th>MM20/MM50 — drawdown</th>
+  <th>MM20/MM50 + MM200 — final</th>
+  <th>MM20/MM50 + MM200 — retorno</th>
+  <th>MM20/MM50 + MM200 — compras/vendas</th>
+  <th>MM20/MM50 + MM200 — drawdown</th>
   <th>Buy & Hold — final</th>
   <th>Buy & Hold — retorno</th>
-  <th>Compras</th>
-  <th>Vendas</th>
-  <th>Drawdown máximo</th>
-  <th>Situação</th>
 </tr>
 """
 
-for r in resultados_simulacao:
-    classe = "positive" if r["lucro"] >= 0 else "negative"
+for base, filtro in zip(resultados_simulacao, resultados_mm200):
+    classe_base = "positive" if base["lucro"] >= 0 else "negative"
+    classe_filtro = "positive" if filtro["lucro"] >= 0 else "negative"
     html += f"""
     <tr>
-      <td>{html_lib.escape(r['ticker'])}</td>
-      <td>{formatar_brl(r['capital'])}</td>
-      <td>{formatar_brl(r['final'])}</td>
-      <td class="{classe}">{formatar_brl(r['lucro'])}</td>
-      <td class="{classe}">{formatar_pct(r['retorno'])}</td>
-      <td>{formatar_brl(r['buyhold_final'])}</td>
-      <td>{formatar_pct(r['buyhold_retorno'])}</td>
-      <td>{r['compras']}</td>
-      <td>{r['vendas']}</td>
-      <td>{formatar_pct(r['drawdown'])}</td>
-      <td>{html_lib.escape(r['situacao'])}</td>
+      <td>{html_lib.escape(base['ticker'])}</td>
+      <td>{formatar_brl(base['final'])}</td>
+      <td class="{classe_base}">{formatar_pct(base['retorno'])}</td>
+      <td>{base['compras']} / {base['vendas']}</td>
+      <td>{formatar_pct(base['drawdown'])}</td>
+      <td>{formatar_brl(filtro['final'])}</td>
+      <td class="{classe_filtro}">{formatar_pct(filtro['retorno'])}</td>
+      <td>{filtro['compras']} / {filtro['vendas']}</td>
+      <td>{formatar_pct(filtro['drawdown'])}</td>
+      <td>{formatar_brl(base['buyhold_final'])}</td>
+      <td>{formatar_pct(base['buyhold_retorno'])}</td>
     </tr>
     """
 
 html += """
 </table>
-<p class="note"><strong>Como interpretar:</strong> o valor no disparo do alerta é o fechamento do pregão em que MM20 cruzou MM50. Na simulação, a ordem só é executada na abertura do pregão seguinte. O valor mais recente é o último fechamento retornado pelo Yahoo Finance, não uma cotação em tempo real.</p>
-<p class="note">A comparação Buy & Hold compra no primeiro pregão do período e mantém o ativo até o último fechamento. O drawdown é calculado sobre o patrimônio diário da estratégia, incluindo posições e caixa.</p>
+<p class="note"><strong>Estratégia MM20/MM50 + filtro MM200:</strong> só compra quando ocorre cruzamento de alta da MM20 sobre a MM50 e o fechamento do dia do sinal está acima da MM200. As vendas continuam ocorrendo no cruzamento de baixa da MM20 sob a MM50. Se o cruzamento de compra ocorrer abaixo da MM200, ele é ignorado; não há compra posterior até um novo cruzamento válido.</p>
+<p class="note">O Buy & Hold compra no primeiro pregão do período e mantém até o último fechamento. Os resultados são simulações históricas, não garantem desempenho futuro. Drawdown individual permanece disponível na rotina de cálculo, sem agregação artificial entre ativos.</p>
 </div>
 </body>
 </html>
