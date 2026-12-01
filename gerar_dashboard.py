@@ -255,7 +255,7 @@ for _, row in portfolio.iterrows():
         df["MM200"] = df["Close"].rolling(200).mean()
         # MM20/MM50 continuam disponíveis desde o início do histórico; MM200 é
         # usada apenas na segunda estratégia, depois de haver 200 pregões válidos.
-        df.dropna(subset=["MM20", "MM50"], inplace=True)
+        df = df.dropna(subset=["MM20", "MM50"]).copy()
 
         if len(df) < 2:
             raise ValueError("Não há dados suficientes após o cálculo das médias.")
@@ -485,6 +485,10 @@ with open(arquivo_dashboard, "w", encoding="utf-8") as f:
     f.write(html)
 
 print("Dashboard gerado com sucesso.")
-print(f"Capital inicial simulado: {formatar_brl(capital_total)}")
-print(f"Patrimônio final da estratégia: {formatar_brl(patrimonio_total)}")
-print(f"Resultado da estratégia: {formatar_brl(lucro_total)} ({formatar_pct(retorno_total)})")
+print(f"Capital inicial simulado: {formatar_brl(resumo_mm50['capital'])}")
+print(f"MM20/MM50 — patrimônio final: {formatar_brl(resumo_mm50['patrimonio'])}")
+print(f"MM20/MM50 — resultado: {formatar_brl(resumo_mm50['lucro'])} ({formatar_pct(resumo_mm50['retorno'])})")
+print(f"MM20/MM50 + MM200 — patrimônio final: {formatar_brl(resumo_mm200['patrimonio'])}")
+print(f"MM20/MM50 + MM200 — resultado: {formatar_brl(resumo_mm200['lucro'])} ({formatar_pct(resumo_mm200['retorno'])})")
+print(f"Buy & Hold — patrimônio final: {formatar_brl(resumo_bh['patrimonio'])}")
+print(f"Buy & Hold — resultado: {formatar_brl(resumo_bh['lucro'])} ({formatar_pct(resumo_bh['retorno'])})")
