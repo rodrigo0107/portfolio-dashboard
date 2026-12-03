@@ -460,7 +460,7 @@ for base, filtro in zip(resultados_simulacao, resultados_mm200):
       <td>{formatar_brl(filtro['final'])}</td>
       <td class="{classe_filtro}">{formatar_pct(filtro['retorno'])}</td>
       <td>{formatar_brl(base['buyhold_final'])}</td>
-      <td>{formatar_pct(base['buyhold_retorno'])}</td>
+      <td class="{classe_filtro}">{formatar_pct(filtro['buyhold_retorno'])}</td>
     </tr>
     """
 
